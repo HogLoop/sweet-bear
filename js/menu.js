@@ -53,6 +53,8 @@
     return s;
   };
 
+  const words = v => String(v ?? '').trim().replace(/\s*,\s*/g, ', ').toLowerCase();
+
   SB.readMenu = raw => {
     const taken = new Set(), items = [];
     for (const r of raw.items || []) {
@@ -62,7 +64,7 @@
       if (look) {
         const l = LOOKS[look];
         items.push({
-          id: slug(taken.has(look) ? name : look, taken), name, look, color: color(r.color) || l.color, crumb: l.crumb, parts: r.ingredients ? partsOf(r.ingredients).map(p => p.id) : l.parts, face: !!l.face,
+          id: slug(taken.has(look) ? name : look, taken), name, look, color: color(r.color) || l.color, crumb: l.crumb, parts: r.ingredients ? partsOf(r.ingredients).map(p => p.id) : l.parts, face: !!l.face, text: words(r.ingredients),
           photos: l.view === 'a' ? [`img/photo/${look}-a.webp`, `img/photo/${look}-b.webp`] : [`img/photo/${look}-b.webp`, `img/photo/${look}-a.webp`],
           relief: ['img/depth/photos.png', l.tile, 5, 4], order: l.deco ? ['bot', 'mid', 'top', 'deco'] : ['bot', 'mid', 'top']
         });
@@ -70,7 +72,7 @@
       }
       const found = partsOf(r.ingredients || name), tinting = found.filter(p => p.shell);
       const shell = color(r.shell) || tinting[0]?.shell || '#f3b6cf', filling = color(r.filling) || (tinting[1] || tinting[0])?.filling || '#fbf1df';
-      const it = { id: slug(name, taken), name, look: '', shell, filling, color: color(r.color) || tone(shell, .55), crumb: [shell, filling, tone(shell, .3)], parts: found.map(p => p.id).slice(0, 4), face: false, relief: null, order: ['bot', 'mid', 'top'] };
+      const it = { id: slug(name, taken), name, look: '', shell, filling, color: color(r.color) || tone(shell, .55), crumb: [shell, filling, tone(shell, .3)], parts: found.map(p => p.id).slice(0, 4), face: false, text: words(r.ingredients), relief: null, order: ['bot', 'mid', 'top'] };
       painted(it); items.push(it);
     }
     return { title: String(raw.title || 'Меню').trim(), items };

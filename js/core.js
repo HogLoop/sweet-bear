@@ -3,7 +3,7 @@
   'use strict';
   const SB = (window.SB = {});
 
-  SB.config = Object.assign({ instagram: '', telegram: '', menuUrl: '', season: 'auto' }, window.SWEET_BEAR);
+  SB.config = Object.assign({ instagram: '', telegram: '', chat: '', menuUrl: '', season: 'auto' }, window.SWEET_BEAR);
   SB.calm = matchMedia('(prefers-reduced-motion: reduce)');
   SB.$ = (s, root = document) => root.querySelector(s);
   SB.$$ = (s, root = document) => [...root.querySelectorAll(s)];

@@ -33,10 +33,11 @@
       vec4 c = T(v);
       if (uBlink.x > .001) for (int i=0;i<2;i++){
         vec2 e = i==0 ? uEyes.xy : uEyes.zw, r = uBlink.yz, q = (v-e)/r;
-        float edge = 1.-smoothstep(.86,1.02,length(q)), lid = -1.05 + 2.1*uBlink.x;
+        float edge = 1.-smoothstep(.78,1.14,length(q)), lid = -1.15 + 2.3*uBlink.x;
         float cover = edge*(1.-smoothstep(lid-.10,lid+.10,q.y));
-        vec4 fur = T(vec2(v.x, e.y - r.y*(1.15+.35*(q.y+1.))));
-        fur.rgb *= 1. - .20*smoothstep(-.5, 1., q.y)*edge;
+        /* повіка з того самого хутра, що довкола ока: зверху, знизу та з боків */
+        vec4 fur = mix(mix(T(vec2(v.x, e.y-r.y*1.45)), T(vec2(v.x, e.y+r.y*1.45)), clamp(q.y*.5+.5,0.,1.)), mix(T(vec2(e.x-r.x*1.5, v.y)), T(vec2(e.x+r.x*1.5, v.y)), clamp(q.x*.5+.5,0.,1.)), .5);
+        fur.rgb *= 1. - .06*smoothstep(-.6, .6, q.y)*edge;
         float line = edge*smoothstep(.22,.0,abs(q.y-lid))*step(.12,uBlink.x);
         c = mix(c, fur, cover); c.rgb = mix(c.rgb, vec3(.05,.10,.13), line*.75);
       }
@@ -241,7 +242,7 @@
       gl.uniformMatrix3fv(u.uTurn, false, turn(s.rx, s.ry, s.rz, this.m));
       gl.uniform2f(u.uSlot, z, .0095);
       gl.uniform3fv(u.uTint, s.tint); gl.uniform4f(u.uLook, s.alpha, s.blur, s.light, s.gloss);
-      gl.uniform3f(u.uBlink, s.eyes ? s.blink : 0, .031, .0186); gl.uniform4fv(u.uEyes, s.eyes || [0, 0, 0, 0]);
+      gl.uniform3f(u.uBlink, s.eyes ? s.blink : 0, .036, .0225); gl.uniform4fv(u.uEyes, s.eyes || [0, 0, 0, 0]);
       gl.drawElements(gl.TRIANGLES, this.count, gl.UNSIGNED_SHORT, 0);
     }
     /* м'яка тінь: силует картинки або просто пляма, якщо картинки немає */

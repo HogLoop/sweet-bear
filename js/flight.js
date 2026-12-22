@@ -6,7 +6,7 @@
   'use strict';
   const SB = window.SB, { $, clamp, mix, ease, follow } = SB, MANY = 16;
   /* місця у відсотках екрана та розмір: спершу зліва, потім дзеркально справа */
-  const WIDE = [[9, 31, .84], [21, 21, .66], [31, 37, .72], [8, 55, 1.02], [21, 48, .88], [32.5, 60, .74], [13, 79, 1], [27, 81, .80]].flatMap(([x, y, s], i) => [[x, y, s], [100 - x, y + (i % 2 ? 3 : -2), s * (i % 3 ? 1 : .9)]]);
+  const WIDE = [[9, 26, .86], [20, 20, .68], [30, 33, .76], [8, 48, .98], [20, 42, .90], [31.5, 53, .84], [6.5, 69, .92], [34, 74, .82]].flatMap(([x, y, s], i) => [[x, y, s], [100 - x, y + (i % 2 ? 2.5 : -2), s * (i % 3 ? 1 : .92)]]);
   const TALL = [[13, 34, .92], [37, 31.5, .80], [63, 31.5, .82], [87, 34, .94], [26, 42, .78], [75, 42, .80], [10, 48, .86], [91, 48.5, .86], [13, 58, 1], [88, 59, 1], [10, 68.5, .95], [91, 69.5, .95], [13, 80, 1.05], [88, 81, 1.05], [28, 88, .84], [73, 89, .86]];
 
   SB.flight = async (menu, show, bear) => {
@@ -22,13 +22,13 @@
     const fit = () => {
       vw = document.documentElement.clientWidth; vh = innerHeight;
       stage.size(vw, vh, Math.min(devicePixelRatio || 1, vw < 700 ? 2 : 1.75));
-      const tall = vw < vh * .95, unit = tall ? Math.min(vw * .225, vh * .116) : Math.min(vw * .118, vh * .205);
+      const tall = vw < vh * .95, unit = tall ? Math.min(vw * .208, vh * .108) : Math.min(vw * .108, vh * .19);
       /* якщо смаків менше, пари місць розходяться по всьому екрану */
       const map = tall ? TALL : WIDE, n = flock.length, pairs = Math.ceil(n / 2);
       slots = flock.map((_, i) => map[Math.floor((i >> 1) * MANY / 2 / pairs) * 2 + (i & 1)]).map(([x, y, s]) => ({ x: x * vw / 100, y: y * vh / 100, w: s * unit }));
       const h = $('#host'), high = h.offsetTop, wide = h.offsetWidth, tallest = h.offsetHeight;
       /* шапка, заголовок і ведмедик лишаються вільними, а сусіди не налазять одне на одного */
-      const text = [$('#bar'), $('#title'), $('#lead')].map(e => e.getBoundingClientRect());
+      const text = [$('#bar'), $('#title'), $('#lead')].map(e => e.getBoundingClientRect()), foot = $('#foot'), deck = vh - foot.offsetHeight - 18 - clamp(vh * .032, 8, 28), base = Math.max(foot.offsetWidth, tall ? 350 : 470) / 2;
       for (let k = 0; k < 80; k++) {
         for (const a of slots) for (const b of slots) {
           const dx = a.x - b.x, dy = a.y - b.y, d = Math.hypot(dx, dy), gap = (a.w + b.w) * .52 - d;
@@ -39,6 +39,7 @@
           const side = s.x - vw / 2, keep = wide * .30 + s.w * .30;
           if (s.y > high + tallest * .16 && s.y < high + tallest * .78 && Math.abs(side) < keep) s.x = vw / 2 + (side < 0 ? -keep : keep);
           s.x = clamp(s.x, s.w * .46, vw - s.w * .46); s.y = Math.min(s.y, vh - s.w * .56);
+          if (Math.abs(s.x - vw / 2) < base + s.w * .42) s.y = Math.min(s.y, deck - s.w * .56);
         }
       }
       nest = { x: vw / 2, y: high + tallest * .52 };
@@ -52,7 +53,7 @@
     /* частка шляху до вітрини для кожного макарона */
     const goal = s => {
       if (SB.calm.matches) return 0;
-      const c = show.cells[s.i], from = vh * (.07 + .035 * c.col + .085 * Math.min(c.row, 3));
+      const c = show.place(s.i), from = vh * (.07 + .035 * c.col + .085 * Math.min(c.row, 3));
       return clamp((scrollY - from) / (vh * .60));
     };
 
@@ -138,7 +139,9 @@
     });
 
     const api = {
-      loop,
+      loop, stage, flock,
+      /* після гри макарони знову вилітають з лап ведмедика */
+      again() { for (const s of flock) { s.grow.set(0); s.p = 0; s.ox = s.oy = s.vx = s.vy = 0; if (s.landed) { s.landed = false; show.lift(s.i); } } api.start(); },
       start() {
         const now = performance.now(), late = scrollY > vh * .5;
         for (const s of flock) { s.at = now + (late || SB.calm.matches ? 0 : 260 + s.i * 62); if (late || SB.calm.matches) s.grow.set(1); if (late) { s.p = goal(s); if (s.p === 1) { s.landed = true; show.land(s.i, true); } } }

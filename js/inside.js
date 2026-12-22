@@ -105,7 +105,7 @@
 
         const want = this.phase === 'open' ? ease(this.amount * 2.2) : 0;
         for (const q of this.parts) {
-          if (want && (q.wait -= dt) > 0) continue;
+          if (want && (q.wait -= dt) > 0) { q.s.show = false; continue; }
           q.go.to = want;
           const [sx, y, z, w] = q.slot, sy = tall ? clamp(y, w * .46 - room[0] / S, room[1] / S - w * .42) : y, b = q.go.step(dt), wide = tall ? 1 : Math.min(1, (vw * .5 - S * .10) / (S * 1.44)), f = Math.sin(t * .8 + q.seed) * .014 * calm;
           const near = 1 + z * .35;

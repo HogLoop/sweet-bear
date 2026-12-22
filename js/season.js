@@ -81,41 +81,60 @@
   };
 
   /*
-    За вікном. rooms — прямокутники шибок і рами у частках картинки:
-    { panes: [[x0, y0, x1, y1]], bars: [[x0, y0, x1, y1]] }. Рами стираються зверху, тож сніг іде саме надворі.
+    Жива кімната: сніг за шибками, вогники гірлянди, свічки й пара над кавою.
+    rooms: { wide, tall }, у кожної
+      panes — вікна у частках картинки [x0, y0, x1, y1], mask — картинка, де видно лише шибки:
+              сніг іде саме надворі, за рамами, вінками та чашками;
+      glow  — вогники [x, y, розмір, сила], steam — чашки [x, y, розмір]; усе в частках ширини й висоти картинки.
   */
-  SB.outside = (canvas, img, rooms, density = 1) => {
-    if (SB.season !== 'winter' || SB.calm.matches) { canvas.remove(); return { play() { }, stop() { } }; }
-    const g = canvas.getContext('2d');
-    let w, h, dpr, list = [], X, Y, room;
+  const halo = soft(64, [[0, 'rgba(255,236,196,1)'], [.16, 'rgba(255,206,140,.62)'], [.45, 'rgba(255,176,110,.18)'], [1, 'rgba(255,160,100,0)']]);
+  const puff = soft(64, [[0, 'rgba(255,255,255,.9)'], [.4, 'rgba(255,255,255,.46)'], [1, 'rgba(255,255,255,0)']]);
+  SB.room = (canvas, img, rooms, dark = false) => {
+    if (SB.calm.matches) { canvas.remove(); return { play() { }, stop() { } }; }
+    const g = canvas.getContext('2d'), snow = SB.season === 'winter';
+    let w, h, dpr, list = [], X, Y, W, room, wisps = [];
+    if (snow) for (const r of Object.values(rooms)) { r.look = new Image(); r.look.src = r.mask; }
     const fit = () => {
       w = img.offsetWidth; h = img.offsetHeight;
       if (!w || !img.naturalWidth) return;
       dpr = Math.min(devicePixelRatio || 1, 1.5); canvas.width = w * dpr; canvas.height = h * dpr;
       room = rooms[img.naturalWidth > img.naturalHeight ? 'wide' : 'tall'];
-      const k = Math.max(w / img.naturalWidth, h / img.naturalHeight), W = img.naturalWidth * k, H = img.naturalHeight * k;
+      const k = Math.max(w / img.naturalWidth, h / img.naturalHeight), H = img.naturalHeight * k; W = img.naturalWidth * k;
       const [ox, oy] = getComputedStyle(img).objectPosition.split(' ').map(v => parseFloat(v) / 100);
       X = v => (w - W) * ox + v * W; Y = v => (h - H) * oy + v * H;
-      list = room.panes.flatMap(q => Array.from({ length: Math.round(density * (X(q[2]) - X(q[0])) * (Y(q[3]) - Y(q[1])) / 1500) }, () => {
+      list = !snow ? [] : room.panes.flatMap(q => Array.from({ length: Math.round((dark ? 1.25 : 1) * (X(q[2]) - X(q[0])) * (Y(q[3]) - Y(q[1])) / 1500) }, () => {
         const z = Math.random();
         return { q, x: Math.random(), y: Math.random(), s: SB.mix(1.6, 5.4, z * z), v: SB.mix(16, 58, z), a: SB.mix(.45, .95, z), t: Math.random() * TAU };
       }));
+      wisps = room.steam.flatMap(c => Array.from({ length: 9 }, (_, i) => ({ c, k: i / 9, side: SB.rand(-1, 1), f: SB.rand(.8, 1.3) })));
     };
     if (img.complete && img.naturalWidth) fit();
     img.addEventListener('load', fit); addEventListener('resize', fit);
-    return SB.loop(dt => {
+    return SB.loop((dt, t) => {
       if (!room) return fit();
-      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h); g.save(); g.beginPath();
-      for (const q of room.panes) g.rect(X(q[0]), Y(q[1]), X(q[2]) - X(q[0]), Y(q[3]) - Y(q[1]));
-      g.clip();
-      for (const o of list) {
-        const [x0, y0, x1, y1] = o.q, pw = X(x1) - X(x0), ph = Y(y1) - Y(y0);
-        o.t += dt; o.x += (Math.sin(o.t * .8) * 9 + 7) * dt / pw; o.y += o.v * dt / ph;
-        if (o.y > 1.02) { o.y = -.02; o.x = Math.random(); } if (o.x > 1.02) o.x = -.02;
-        g.globalAlpha = o.a; g.drawImage(dot, X(x0) + o.x * pw - o.s, Y(y0) + o.y * ph - o.s, o.s * 2, o.s * 2);
+      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+      if (snow && room.look.naturalWidth) {
+        for (const o of list) {
+          const [x0, y0, x1, y1] = o.q, pw = X(x1) - X(x0), ph = Y(y1) - Y(y0);
+          o.t += dt; o.x += (Math.sin(o.t * .8) * 9 + 7) * dt / pw; o.y += o.v * dt / ph;
+          if (o.y > 1.02) { o.y = -.02; o.x = Math.random(); } if (o.x > 1.02) o.x = -.02;
+          g.globalAlpha = o.a; g.drawImage(dot, X(x0) + o.x * pw - o.s, Y(y0) + o.y * ph - o.s, o.s * 2, o.s * 2);
+        }
+        g.globalAlpha = 1; g.globalCompositeOperation = 'destination-in'; g.drawImage(room.look, X(0), Y(0), W, Y(1) - Y(0));
       }
-      for (const b of room.bars) g.clearRect(X(b[0]), Y(b[1]), X(b[2]) - X(b[0]), Y(b[3]) - Y(b[1]));
-      g.restore();
+      /* вогники дихають кожен у своєму ритмі, свічки тремтять */
+      g.globalCompositeOperation = 'lighter';
+      room.glow.forEach(([x, y, s, force, flame], i) => {
+        const wave = flame ? .72 + .16 * Math.sin(t * 9.1 + i) + .12 * Math.sin(t * 14.3 + i * 2) : .5 + .5 * Math.sin(t * (1.1 + i * 7 % 5 * .17) + i * 2.4), r = s * W * (.85 + .15 * wave);
+        g.globalAlpha = force * (dark ? 1 : .72) * (.18 + .82 * wave); g.drawImage(halo, X(x) - r, Y(y) - r, r * 2, r * 2);
+      });
+      g.globalCompositeOperation = 'source-over';
+      for (const o of wisps) {
+        o.k += dt * .20 * o.f; if (o.k > 1) { o.k -= 1; o.side = SB.rand(-1, 1); }
+        const [x, y, s] = o.c, u = s * W, k = o.k, r = u * (.34 + k * .62), drift = Math.sin(t * .9 + k * 5 + o.side) * u * .34 * k + o.side * u * .16;
+        g.globalAlpha = Math.sin(Math.PI * Math.min(1, k * 1.04)) ** 1.4 * (dark ? .34 : .62); g.drawImage(puff, X(x) + drift - r * .62, Y(y) + u * .4 - k * u * 3.3 - r, r * 1.24, r * 2);
+      }
+      g.globalAlpha = 1;
     });
   };
 })();

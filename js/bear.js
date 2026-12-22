@@ -13,11 +13,12 @@
       this.next = 0; this.blinkAt = 2.4; this.lid = 9;
       this.loop = SB.loop((dt, t) => this.run(dt, t));
     }
-    async load() {
-      this.stage = SB.stage(this.wrap);
+    /* own — чужа сцена, на якій ведмедика малює гра */
+    async load(own) {
+      this.stage = own || SB.stage(this.wrap);
       [this.body, this.head] = await Promise.all([
         this.stage.add('img/photo/bear-body.webp', { depth: [MAPS, 17, 5, 4], relief: .52, py: FEET, light: .5, gloss: .08 }),
-        this.stage.add('img/photo/bear-head.webp', { depth: [MAPS, 16, 5, 4], relief: .66, px: NECK[0], py: NECK[1], pz: .40, light: .55, gloss: .12, eyes: [.3851, .2533, .5866, .2579] })
+        this.stage.add('img/photo/bear-head.webp', { depth: [MAPS, 16, 5, 4], relief: .58, px: NECK[0], py: NECK[1], pz: .40, light: .50, gloss: .12, eyes: [.3851, .2533, .5866, .2579] })
       ]);
     }
     place(host, tint) {
@@ -31,28 +32,34 @@
       this.box = this.host.getBoundingClientRect();
     }
     hop(power = 1) { this.squash.s = -2.7 * power; this.tilt.s = SB.pick([-1, 1]) * 1.5 * power; this.lid = 0; }
+    /* ox, oy — лівий верхній кут фігурки на сцені */
+    draw(dt, t, ox, oy, W, H, aim, turn = 5) {
+      const { head, body } = this, calm = SB.calm.matches;
+      this.look.x = SB.follow(this.look.x, aim.x, turn, dt); this.look.y = SB.follow(this.look.y, aim.y, turn, dt);
+      if (t > this.blinkAt) { this.blinkAt = t + (Math.random() < .18 ? .32 : SB.rand(2.2, 5.6)); this.lid = 0; }
+      /* кліпання йде за годинником, а не за кадрами: на повільному пристрої очі не лишаються заплющеними */
+      this.lid += Math.max(dt, Math.min(.2, t - (this.was ?? t))); this.was = t;
+      const s = this.squash.step(dt) + (calm ? 0 : Math.sin(t * 1.7) * .005), k = 1 / Math.sqrt(Math.max(.5, s)), floor = oy + H * FEET, lean = this.lean || 0;
+      Object.assign(body, { x: ox + W / 2, y: oy + H / 2, w: W, sx: k, sy: s, rx: this.look.y * .02, ry: this.look.x * .09, rz: lean });
+      Object.assign(head, {
+        x: ox + W / 2 + this.look.x * W * .020 + lean * H * (FEET - NECK[1]), y: floor + (NECK[1] - FEET) * H * s - (NECK[1] - .5) * H + this.look.y * H * .006, w: W, sx: SB.mix(1, k, .6), sy: SB.mix(1, s, .5),
+        rx: this.look.y * .13, ry: this.look.x * .27, rz: this.tilt.step(dt) + this.look.x * .05 + lean, blink: this.lid < .24 ? Math.sin(Math.PI * this.lid / .24) : 0
+      });
+      this.stage.shadow(null, ox + W * .5, oy + H * .955, W * 1.42, H * .15, [.18, .04, .18], .55);
+      this.stage.draw(body); this.stage.draw(head);
+    }
     run(dt, t) {
-      const { W, H, head, body } = this, p = SB.pointer, box = this.host.getBoundingClientRect();
+      const { W, H } = this, p = SB.pointer, box = this.host.getBoundingClientRect();
       if (SB.calm.matches) this.aim = { x: 0, y: 0 };
       else if (!p.on && performance.now() - p.at > 2200) {
         if (t > this.next) { this.next = t + SB.rand(1.5, 3.4); this.aim = { x: SB.rand(-.85, .85), y: SB.rand(-.5, .45) }; }
       } else this.aim = {
-        x: SB.clamp((p.x - box.left - W * .5) / (innerWidth * .40), -1, 1),
-        y: SB.clamp((p.y - box.top - H * .29) / (innerHeight * .5), -1, 1)
+        /* що далі вказівник, то менше додається до повороту: голова не вивертається навіть біля краю екрана */
+        x: Math.tanh((p.x - box.left - W * .5) / (innerWidth * .34)),
+        y: Math.tanh((p.y - box.top - H * .29) / (innerHeight * .46))
       };
-      this.look.x = SB.follow(this.look.x, this.aim.x, 5, dt); this.look.y = SB.follow(this.look.y, this.aim.y, 5, dt);
-      if (t > this.blinkAt) { this.blinkAt = t + (Math.random() < .18 ? .32 : SB.rand(2.2, 5.6)); this.lid = 0; }
-      this.lid += dt;
-      const s = this.squash.step(dt) + (SB.calm.matches ? 0 : Math.sin(t * 1.7) * .005), k = 1 / Math.sqrt(Math.max(.5, s));
-      const ox = W * .36, oy = H * .20, floor = oy + H * FEET;
-      Object.assign(body, { x: ox + W / 2, y: oy + H / 2, w: W, sx: k, sy: s, rx: this.look.y * .03, ry: this.look.x * .11 });
-      Object.assign(head, {
-        x: ox + W / 2 + this.look.x * W * .012, y: floor + (NECK[1] - FEET) * H * s - (NECK[1] - .5) * H, w: W, sx: SB.mix(1, k, .6), sy: SB.mix(1, s, .5),
-        rx: this.look.y * .27, ry: this.look.x * .52, rz: this.tilt.step(dt) + this.look.x * .045, blink: this.lid < .24 ? Math.sin(Math.PI * this.lid / .24) : 0
-      });
       this.stage.begin();
-      this.stage.shadow(null, ox + W * .5, oy + H * .955, W * 1.42, H * .15, [.18, .04, .18], .55);
-      this.stage.draw(body); this.stage.draw(head);
+      this.draw(dt, t, W * .36, H * .20, W, H, this.aim);
       this.stage.end();
     }
   };
