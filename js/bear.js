@@ -37,8 +37,8 @@
       const { head, body } = this, calm = SB.calm.matches;
       this.look.x = SB.follow(this.look.x, aim.x, turn, dt); this.look.y = SB.follow(this.look.y, aim.y, turn, dt);
       if (t > this.blinkAt) { this.blinkAt = t + (Math.random() < .18 ? .32 : SB.rand(2.2, 5.6)); this.lid = 0; }
-      /* кліпання йде за годинником, а не за кадрами: на повільному пристрої очі не лишаються заплющеними */
-      this.lid += Math.max(dt, Math.min(.2, t - (this.was ?? t))); this.was = t;
+      /* кліпання йде за годинником; якщо кадрів мало, ведмедик не кліпає, щоб не застигав із напівзаплющеними очима */
+      const gap = t - (this.was ?? t); this.was = t; this.lid = gap > .09 ? 9 : this.lid + Math.max(dt, gap);
       const s = this.squash.step(dt) + (calm ? 0 : Math.sin(t * 1.7) * .005), k = 1 / Math.sqrt(Math.max(.5, s)), floor = oy + H * FEET, lean = this.lean || 0;
       Object.assign(body, { x: ox + W / 2, y: oy + H / 2, w: W, sx: k, sy: s, rx: this.look.y * .02, ry: this.look.x * .09, rz: lean });
       Object.assign(head, {

@@ -10,8 +10,9 @@
 
   /* ---------- кімнати: пора року та орієнтація екрана ---------- */
   const tall = matchMedia('(max-aspect-ratio: 4/5)'), season = ['winter', 'spring', 'summer', 'autumn'].includes(SB.season) ? SB.season : 'winter';
-  const rooms = () => { for (const id of ['morning', 'night']) $('#' + id).src = `img/room/${id}${tall.matches ? '-p' : ''}-${season}.webp`; };
-  rooms(); tall.addEventListener('change', rooms);
+  const paint = id => { $('#' + id).src = `img/room/${id}${tall.matches ? '-p' : ''}-${season}.webp`; };
+  /* вечірня кімната внизу сторінки вантажиться після першого екрана */
+  paint('morning'); tall.addEventListener('change', () => { paint('morning'); paint('night'); });
 
   SB.glass(document);
   SB.order();
@@ -84,9 +85,10 @@
 
   air.start();
   document.body.classList.add('ready');
+  paint('night');
   inside.route();
 
-  if (location.hash.length < 2) return;
-  const spot = ['#menu', '#telegram'].includes(location.hash) && $(location.hash);
-  if (spot) spot.scrollIntoView();
+  /* вечірня кімната «прилипає» до низу екрана, тому до неї треба прокрутити всю сторінку */
+  if (location.hash === '#menu') wall.scrollIntoView();
+  if (location.hash === '#telegram') scrollTo(0, document.documentElement.scrollHeight);
 })().catch(e => { console.error(e); });
